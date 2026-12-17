@@ -10,6 +10,6 @@ public class LoadGameScene : MonoBehaviour
     public IEnumerator Start()
     {
         yield return new WaitForSeconds(Delay);
-        SceneManager.LoadScene(SceneName);
+        SceneLoadUtil.Load(SceneName);
     }
 }

@@ -75,8 +75,25 @@ public class PatientController : MonoBehaviour
             onFinished));
     }
 
+    [Header("Lip sync pelo texto (sem áudio)")]
+    [Tooltip("Segundos por letra da fala.")]
+    public float secondsPerChar = 0.055f;
+    public float minSpeechDuration = 1.5f;
+    [Tooltip("Pausa extra em vírgula/ponto.")]
+    public float punctuationPause = 0.18f;
+
+    private bool UseAudioLipSync(PatientPhrase data) =>
+        data.PhraseSFX != null && !GameManager.Instance.DisableAudio;
+
     private IEnumerator PlayPhraseRoutine(PatientPhrase data, Action onFinished)
     {
+        if (!UseAudioLipSync(data))
+        {
+            yield return TextLipSyncRoutine(data.Phrase);
+            onFinished?.Invoke();
+            yield break;
+        }
+
         if (data.PhraseSFX != null)
         {
             audioSource.clip = data.PhraseSFX;
@@ -108,6 +125,58 @@ public class PatientController : MonoBehaviour
 
         patientAnimator.SetFloat("ih", 0f);
         onFinished?.Invoke();
+    }
+
+    /// <summary>
+    /// Boca segue o texto: vogais abrem, consoantes semi-abrem, espaço e pontuação fecham.
+    /// A legenda vai aparecendo letra a letra junto com a boca.
+    /// </summary>
+    private IEnumerator TextLipSyncRoutine(string phrase)
+    {
+        phrase ??= "";
+        float current = 0f;
+        float total = Mathf.Max(minSpeechDuration, phrase.Length * secondsPerChar);
+        float perChar = phrase.Length > 0 ? total / phrase.Length : total;
+        GameManager.Instance.ShowSubtitle(phrase, -1f);
+
+        for (int i = 0; i < phrase.Length; i++)
+        {
+            char c = char.ToLowerInvariant(phrase[i]);
+            float target;
+            float hold = perChar;
+            if ("aáàâãeéêoóôõ".IndexOf(c) >= 0) target = maxMouthOpen;
+            else if ("iíuú".IndexOf(c) >= 0) target = maxMouthOpen * 0.6f;
+            else if (char.IsLetter(c)) target = maxMouthOpen * 0.3f;
+            else
+            {
+                target = 0f;
+                if (".,!?;:".IndexOf(c) >= 0) hold += punctuationPause;
+            }
+            // Variação para não parecer robótico.
+            target *= UnityEngine.Random.Range(0.8f, 1f);
+
+
+            float t = 0f;
+            while (t < hold)
+            {
+                current = Mathf.Lerp(current, target, Time.deltaTime * mouthSpeedLerp * 2f);
+                patientAnimator.SetFloat("ih", current);
+                t += Time.deltaTime;
+                yield return null;
+            }
+        }
+
+        GameManager.Instance.ShowSubtitle(phrase, -1f);
+        float close = 0f;
+        while (close < 0.2f)
+        {
+            current = Mathf.Lerp(current, 0f, Time.deltaTime * mouthSpeedLerp);
+            patientAnimator.SetFloat("ih", current);
+            close += Time.deltaTime;
+            yield return null;
+        }
+        patientAnimator.SetFloat("ih", 0f);
+        yield return new WaitForSeconds(0.6f);
     }
 
     public void Reset()

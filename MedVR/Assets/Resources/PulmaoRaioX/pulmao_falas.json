@@ -1,0 +1,83 @@
+{
+  "description": "Falas dos pacientes do Raio-X de Pulmão, por achado (chave igual a 'findings[].key' do pulmao_raiox_dataset.json). '{local}' é trocado pela região do achado na imagem (só o lado: 'do lado direito do peito', 'do lado esquerdo do peito' ou 'no peito'). Lembrete: o lado esquerdo da imagem é o lado DIREITO do paciente.",
+  "cases": [
+    {
+      "finding": "normal",
+      "emergencyCode": "Azul",
+      "triage": [
+        "Check-up de rotina. Raio-X de tórax solicitado.",
+        "Avaliação pré-operatória. Sem queixas respiratórias."
+      ],
+      "phrases": [
+        "Doutor, vim só fazer um check-up. Não sinto nada de diferente no peito.",
+        "Tive uma gripe forte mês passado, mas já melhorei. Queria saber se o pulmão ficou bem.",
+        "Vou fazer uma cirurgia no joelho e pediram esse raio-X. Estou me sentindo bem."
+      ]
+    },
+    {
+      "finding": "cardiomegalia",
+      "emergencyCode": "Amarelo",
+      "triage": [
+        "Cansaço aos esforços e inchaço nas pernas.",
+        "Falta de ar ao deitar. Histórico de pressão alta."
+      ],
+      "phrases": [
+        "Doutor, ando muito cansado, com falta de ar, e sinto um peso no peito.",
+        "Meus pés estão inchados e, quando deito, falta o ar. Sinto o coração pesado.",
+        "Subir escada virou um sacrifício. Parece que tem algo grande apertando o meu peito."
+      ]
+    },
+    {
+      "finding": "derrame_pleural",
+      "emergencyCode": "Amarelo",
+      "triage": [
+        "Dispneia progressiva e dor ventilatório-dependente.",
+        "Falta de ar há uma semana, com dor ao respirar."
+      ],
+      "phrases": [
+        "Doutor, sinto falta de ar e uma dor quando respiro fundo, {local}.",
+        "Parece que tem água dentro do meu peito, {local}. Dói pra puxar o ar.",
+        "Não consigo respirar direito e sinto um peso {local}."
+      ]
+    },
+    {
+      "finding": "nodulo",
+      "emergencyCode": "Verde",
+      "triage": [
+        "Tosse crônica. Ex-tabagista há 30 anos.",
+        "Exame de controle. Tosse seca persistente."
+      ],
+      "phrases": [
+        "Tenho uma tosse que não passa há meses e sinto uma dorzinha {local}.",
+        "Fumei por muitos anos e agora sinto um incômodo pequeno {local}.",
+        "Às vezes sinto uma pontadinha {local}, e a tosse seca não vai embora."
+      ]
+    },
+    {
+      "finding": "consolidacao",
+      "emergencyCode": "Amarelo",
+      "triage": [
+        "Febre, tosse produtiva e calafrios há 3 dias.",
+        "Febre alta e tosse com catarro amarelado."
+      ],
+      "phrases": [
+        "Doutor, estou com febre, tosse com catarro e uma dor {local}.",
+        "Faz três dias que tusso sem parar e sinto o peito pesado, {local}.",
+        "Estou com calafrios e, quando tusso, dói {local}."
+      ]
+    },
+    {
+      "finding": "pneumotorax",
+      "emergencyCode": "Vermelho",
+      "triage": [
+        "Dor torácica súbita e falta de ar intensa.",
+        "Dispneia aguda após esforço. Dor em pontada."
+      ],
+      "phrases": [
+        "Senti uma pontada forte de repente, {local}, e agora o ar não entra direito!",
+        "Doutor, foi do nada: uma dor aguda {local} e muita falta de ar!",
+        "Estava jogando bola e senti uma fisgada {local}. Desde então mal consigo respirar."
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using MedGames;
+using MedTotemGames.MedPulmaoRaioX;
 using Nato.StateMachine;
 using TMPro;
 using UnityEngine;
@@ -69,6 +70,9 @@ public class ComputerUI : MonoBehaviour
         ClearAllButtons();
         ClearAllSymptoms();
         activePatient = null;
+        if (XRayPanel != null) XRayPanel.Close();
+        if (NegatoscopeCamera != null) NegatoscopeCamera.SetActive(false);
+        if (FindingInfoText != null) FindingInfoText.gameObject.SetActive(false);
     }
 
     public void Setup(PatientData patient, DiseaseData disease)
@@ -80,6 +84,7 @@ public class ComputerUI : MonoBehaviour
         ReportHourText.text = $"Horário: {System.DateTime.Now:dd/MM/yy HH:mm}";
         PatientEmergencyCode.text = $"Código: {disease.EmergencyCode}";
         EndingConsultationPanel.SetActive(false);
+        if (FindingInfoText != null) FindingInfoText.gameObject.SetActive(false);
         ComputerPanel.SetActive(true);
     }
 
@@ -125,6 +130,14 @@ public class ComputerUI : MonoBehaviour
     private void PlayNextStep()
     {
         ClearAllButtons();
+        if (CurrentLungCase != null && XRayPanel != null)
+        {
+            // Raio-X de pulmão: o paciente conta a queixa (indica a região) e o raio-X abre no computador.
+            SymptomTitleText.text = "Ouvindo paciente...";
+            activePatient.Speak(0, ShowXRay);
+            return;
+        }
+
         if (currentPhraseIndex < activePatient.currentDisease.Phrases.Count)
         {
             SymptomTitleText.text = "Ouvindo paciente...";
@@ -133,6 +146,112 @@ public class ComputerUI : MonoBehaviour
         else
         {
             ShowDiagnosisPhase();
+        }
+    }
+
+    // ------------------------------------------------------------------ RAIO-X DE PULMÃO
+
+    [Header("Raio-X de Pulmão")]
+    public LungXRayComputerPanel XRayPanel;
+    [Tooltip("Opcional: câmera que olha para o negatoscópio. Preenchida = o raio-X abre na parede, não no computador.")]
+    public GameObject NegatoscopeCamera;
+    [Tooltip("Label com o nome e a explicação do achado, mostrada no painel final quando o jogador erra.")]
+    public TextMeshProUGUI FindingInfoText;
+    public string CorrectDiagnosisText = "Diagnóstico correto!\nO paciente agradece.";
+    public string WrongDiagnosisText = "Diagnóstico errado!";
+    [Tooltip("{0} = nome do achado, {1} = descrição.")]
+    public string FindingInfoFormat = "<color=#D9EA19>{0}</color>\n{1}";
+
+    [Tooltip("Quanto o texto do painel final sobe quando o jogador erra (abre espaço para a label do achado).")]
+    public float WrongTextLift = 1.2f;
+    [Tooltip("Confete, estrelas etc. do painel final: só aparecem quando o jogador acerta.")]
+    public List<GameObject> CelebrationObjects = new List<GameObject>();
+    private Vector2? consultationTextBasePos;
+
+    public LungCase CurrentLungCase { get; private set; }
+
+    public void SetLungCase(LungCase lungCase)
+    {
+        CurrentLungCase = lungCase;
+        // Versão negatoscópio: carrega a imagem já na chamada do paciente, para não travar a virada da câmera.
+        if (NegatoscopeCamera != null && XRayPanel != null) XRayPanel.Preload(lungCase);
+    }
+
+    private void ShowXRay()
+    {
+        if (NegatoscopeCamera != null)
+        {
+            // Versão negatoscópio: o médico vira para a parede em vez de voltar ao computador.
+            GameManager.Instance.EnableDoctorCamera(false);
+            NegatoscopeCamera.SetActive(true);
+        }
+        else
+            OnOptionsDisplayed?.Invoke();
+        SymptomTitleText.text = "";
+        PatientSymptomText.text = "Exame: Raio-X de tórax (PA)";
+        PatientData p = activePatient.currentPatient;
+        XRayPanel.AllowNormalAnswer = GameManager.Instance.IncludeNormalLungs;
+        XRayPanel.PatientLine = $"{p.Name.ToUpperInvariant()}  •  {p.Age} ANOS  •  CÓDIGO {activePatient.currentDisease.EmergencyCode.ToString().ToUpperInvariant()}";
+        XRayPanel.Open(CurrentLungCase, OnXRayAnswered);
+    }
+
+    private void OnXRayAnswered(bool isCorrect)
+    {
+        XRayPanel.Close();
+        if (isCorrect)
+        {
+            ScoreDiseaseCorrect++;
+            audioSource.PlayOneShot(SFX_Success);
+        }
+        else
+        {
+            ScoreDiseaseInCorrect++;
+            audioSource.PlayOneShot(SFX_Error);
+        }
+
+        // Uma pergunta só: a resposta e o efeito já apareceram no raio-X; o CONTINUAR leva direto ao ranking.
+        if (GameManager.Instance.MaxQuestion <= 1)
+        {
+            activePatient.enabled = false;
+            GameManager.Instance.OnConsultation = false;
+            GameManager.Instance.ShowSubtitle("", -1f);
+            if (isCorrect && GameManager.Instance.CurrentUniversity != null)
+                JsonDatabaseManager.Instance.UniversityDatabase.AddScoreAndSave(GameManager.Instance.CurrentUniversity, points: 1);
+            OnClickShowRankingButton();
+            return;
+        }
+
+        LungFinding finding = CurrentLungCase.Finding;
+        ClearAllButtons();
+        ClearAllText();
+        ComputerPanel.SetActive(false);
+        GameManager.Instance.ShowSubtitle("", -1f);
+        ConsultationText.text = isCorrect ? CorrectDiagnosisText : WrongDiagnosisText;
+        if (consultationTextBasePos == null) consultationTextBasePos = ConsultationText.rectTransform.anchoredPosition;
+        // No erro o texto sobe um pouco para caber a explicação do achado entre ele e o botão.
+        ConsultationText.rectTransform.anchoredPosition = consultationTextBasePos.Value + (isCorrect ? Vector2.zero : new Vector2(0f, WrongTextLift));
+        foreach (GameObject go in CelebrationObjects)
+            if (go != null) go.SetActive(isCorrect);
+        if (FindingInfoText != null)
+        {
+            FindingInfoText.gameObject.SetActive(!isCorrect);
+            FindingInfoText.text = finding != null ? string.Format(FindingInfoFormat, finding.name, finding.description) : "";
+        }
+        activePatient.enabled = false;
+        GameManager.Instance.OnConsultation = false;
+
+        if (GameManager.Instance.MaxQuestion > 1)
+        {
+            if (GameManager.Instance.IsLastPatient())
+                StartCoroutine(AutoNextPatientRoutine());
+            else
+                EndingConsultationPanel.SetActive(true);
+        }
+        else
+        {
+            EndingConsultationPanel.SetActive(true);
+            if (isCorrect && GameManager.Instance.CurrentUniversity != null)
+                JsonDatabaseManager.Instance.UniversityDatabase.AddScoreAndSave(GameManager.Instance.CurrentUniversity, points: 1);
         }
     }
 

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using MedGames;
+using MedTotemGames.MedPulmaoRaioX;
 using Nato.StateMachine;
 using TMPro;
 using UnityEngine;
@@ -56,6 +57,14 @@ public class GameManager : MonoBehaviour
 
     public UniversityDTO CurrentUniversity;
 
+    [Header("Raio-X de Pulmão")]
+    [Tooltip("Cada paciente traz um raio-X de pulmão sorteado no lugar da doença da lista.")]
+    public bool UseLungXRay = true;
+    [Tooltip("Inclui raios-X de pulmão normal. Desligado = todo paciente tem um achado e o jogador precisa marcar a área.")]
+    public bool IncludeNormalLungs = false;
+    [Tooltip("O totem não tem som: desliga todo o áudio (falas, SFX e música). O lip sync segue o texto da fala.")]
+    public bool DisableAudio = true;
+
 
     public void Reset()
     {
@@ -90,6 +99,9 @@ public class GameManager : MonoBehaviour
             Instance = this;
         else
             Destroy(gameObject);
+
+        if (DisableAudio)
+            AudioListener.volume = 0f;
 
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
@@ -212,7 +224,7 @@ public class GameManager : MonoBehaviour
             computerInfo.SetActive(true);
 
             PatientData randomPatient = PatientList[currentDiseaseIndex].PatientData;
-            DiseaseData currentDisease = PatientList[currentDiseaseIndex].DiseaseData;
+            DiseaseData currentDisease = PickDisease(PatientList[currentDiseaseIndex].DiseaseData, randomPatient);
             currentPatientController.Setup(randomPatient, currentDisease);
             ComputerUI.Setup(currentPatientController.currentPatient, currentPatientController.currentDisease);
             currentDiseaseIndex++;
@@ -254,7 +266,7 @@ public class GameManager : MonoBehaviour
             computerInfo.SetActive(true);
 
             PatientData randomPatient = PatientList[currentDiseaseIndex].PatientData;
-            DiseaseData currentDisease = PatientList[currentDiseaseIndex].DiseaseData;
+            DiseaseData currentDisease = PickDisease(PatientList[currentDiseaseIndex].DiseaseData, randomPatient);
             currentPatientController.Setup(randomPatient, currentDisease);
             ComputerUI.Setup(currentPatientController.currentPatient, currentPatientController.currentDisease);
             currentDiseaseIndex++;
@@ -292,6 +304,25 @@ public class GameManager : MonoBehaviour
     }
 
     public bool IsLastPatient() => currentDiseaseIndex == MaxQuestion;
+
+    /// <summary>Com o Raio-X de Pulmão ligado, sorteia um raio-X (e a fala) para o paciente; senão usa a doença da lista.</summary>
+    private DiseaseData PickDisease(DiseaseData listDisease, PatientData patient)
+    {
+        if (!UseLungXRay)
+        {
+            ComputerUI.SetLungCase(null);
+            return listDisease;
+        }
+
+        string sex = patient != null
+            ? (patient.Genre == PatientData.GenreType.Feminino ? "F" : "M")
+            : null;
+        LungCase lungCase = LungCase.CreateRandom(sex, IncludeNormalLungs);
+        ComputerUI.SetLungCase(lungCase);
+        if (lungCase == null) return listDisease;
+        Debug.Log($"[PulmaoRaioX] Caso: {lungCase.Image.id} ({lungCase.Image.finding}) - \"{lungCase.Phrase}\"");
+        return lungCase.ToDiseaseData();
+    }
 
     public void SetCurrentUniversity(UniversityDTO university)
     {
