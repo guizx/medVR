@@ -1,0 +1,107 @@
+// Executado em cada pagina aberta pela webview do totem.
+(() => {
+  if (window.__totem || window.top !== window) return;
+
+  // A lista de um <select> nativo e uma janela do sistema e nao aparece na captura da webview.
+  // Por isso as opcoes sao mostradas em uma lista desenhada dentro da propria pagina.
+  let overlay = null;
+  const closeList = () => { if (overlay) { overlay.remove(); overlay = null; } };
+
+  const openList = (select) => {
+    closeList();
+    overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box';
+    const list = document.createElement('div');
+    list.style.cssText = 'background:#1d2123;border-radius:16px;width:100%;max-width:560px;max-height:80%;overflow-y:auto;font:500 20px sans-serif;color:#fff';
+    for (const option of select.options) {
+      if (option.disabled || option.hidden) continue;
+      const item = document.createElement('div');
+      item.textContent = option.textContent.trim();
+      item.style.cssText = 'padding:18px 24px;border-bottom:1px solid #343a3d;cursor:pointer;' + (option.selected ? 'color:#d9ea19' : '');
+      item.addEventListener('click', (event) => {
+        event.stopPropagation();
+        select.selectedIndex = option.index;
+        select.dispatchEvent(new Event('input', { bubbles: true }));
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        select.dispatchEvent(new Event('blur'));
+        closeList();
+      });
+      list.appendChild(item);
+    }
+    overlay.appendChild(list);
+    overlay.addEventListener('click', closeList);
+    document.body.appendChild(overlay);
+  };
+
+  const findSelect = (event) => event.target instanceof Element ? event.target.closest('select') : null;
+  document.addEventListener('mousedown', (event) => {
+    if (findSelect(event)) event.preventDefault();
+  }, true);
+  document.addEventListener('click', (event) => {
+    const select = findSelect(event);
+    if (!select || select.disabled) return;
+    event.preventDefault();
+    if (document.activeElement) document.activeElement.blur();
+    openList(select);
+  }, true);
+
+  const textTypes = ['text', 'email', 'password', 'tel', 'number', 'search', 'url', 'date'];
+  const isEditable = (element) => !!element && !element.readOnly && !element.disabled &&
+    (element.tagName === 'TEXTAREA' || (element.tagName === 'INPUT' && textTypes.includes(element.type)));
+
+  // O nome completo e guardado enquanto o aluno preenche o cadastro. A variavel some com a pagina.
+  let typedName = '';
+  document.addEventListener('input', (event) => {
+    if (event.target.placeholder === 'Seu nome completo') typedName = event.target.value.trim();
+  }, true);
+
+  // Ao concluir, o site entra na conta sozinho e abre /usuario, com o nome do aluno no cabecalho.
+  // Se essa entrada automatica falhar, ele avisa que o cadastro foi feito e abre /entrar.
+  const isCompleted = () => location.hostname === 'aluno.medgrupo.com.br' &&
+    (/^\/usuario(\/|$)/.test(location.pathname) ||
+      (location.pathname === '/entrar' && /Cadastro (realizado|confirmado)!/.test(document.body.innerText)));
+
+  // A area do aluno nao deve aparecer no totem: a pagina some assim que o site navega para la.
+  // A folha de estilo vale ate para uma pagina que acabou de abrir e ainda nao tem conteudo.
+  const hidden = new CSSStyleSheet();
+  hidden.replaceSync(':root { display: none !important; }');
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, hidden];
+  const hideStudentArea = () => { hidden.disabled = !location.pathname.startsWith('/usuario'); };
+  hideStudentArea();
+  for (const method of ['pushState', 'replaceState']) {
+    const original = history[method];
+    history[method] = function (...args) {
+      const result = original.apply(this, args);
+      hideStudentArea();
+      return result;
+    };
+  }
+
+  const readName = () => {
+    if (typedName) return typedName;
+    const menu = document.querySelector('button[aria-label^="Abrir menu de "]');
+    const fromMenu = menu ? menu.getAttribute('aria-label').replace('Abrir menu de ', '').trim() : '';
+    if (fromMenu) return fromMenu;
+    const hero = document.getElementById('welcome-hero-title');
+    const match = hero && hero.textContent.match(/Olá,\s*([^!]+)!/);
+    return match ? match[1].trim() : '';
+  };
+
+  window.__totem = {
+    state: () => {
+      const completed = !!document.body && isCompleted();
+      return JSON.stringify({
+        ready: document.readyState === 'complete' && !!document.body && document.body.innerText.trim().length > 0,
+        completed,
+        name: completed ? readName() : '',
+        editing: isEditable(document.activeElement),
+      });
+    },
+    reveal: () => {
+      if (isEditable(document.activeElement)) document.activeElement.scrollIntoView({ block: 'center' });
+    },
+    blur: () => {
+      if (document.activeElement) document.activeElement.blur();
+    },
+  };
+})();
